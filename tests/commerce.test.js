@@ -30,7 +30,7 @@ test("commerce dispatcher preserves raw webhook body and dispatches all routes",
 });
 
 test("booking defaults require explicit admin activation", () => {
-  const migration = read("supabase/migrations/202612100001_sales_catalogue_bookings_payments.sql");
+  const migration = read("supabase/migrations/20261210101311_sales_catalogue_bookings_payments.sql");
   assert.match(migration, /booking_enabled boolean not null default false/);
   assert.match(migration, /'INR',18,false,'full',NULL,true/);
   assert.match(migration, /alter table public\.sales_catalogue enable row level security/);
@@ -38,7 +38,7 @@ test("booking defaults require explicit admin activation", () => {
 });
 
 test("captured payments are idempotent and atomically credited", () => {
-  const migration = read("supabase/migrations/202612100002_sales_payment_atomic_recording.sql");
+  const migration = read("supabase/migrations/20261210101331_sales_payment_atomic_recording.sql");
   assert.match(migration, /on conflict\(provider_payment_id\) do nothing/);
   assert.match(migration, /for update/);
   assert.match(migration, /amount_paid=amount_paid\+p_amount/);
