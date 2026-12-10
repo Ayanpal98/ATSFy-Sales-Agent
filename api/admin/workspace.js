@@ -99,7 +99,8 @@ module.exports=async function handler(req,res){
     if(!title||((min!==null&&(!Number.isFinite(min)||min<=0))||(max!==null&&(!Number.isFinite(max)||max<=0)))||(min!==null&&max!==null&&max<min)||(min===null)!==(max===null))return json(res,400,{error:"Enter a title and a complete positive INR price range, or leave both prices blank."});
     let pricing=null;
     if(min!==null){
-     const currentOffers=await liveCatalogueOffers(s);\n     const offer=currentOffers.find(x=>x.kind===b.catalogue_kind&&x.item_key===b.catalogue_key&&x.offer_tier===b.offer_tier);
+     const currentOffers=await liveCatalogueOffers(s);
+     const offer=currentOffers.find(x=>x.kind===b.catalogue_kind&&x.item_key===b.catalogue_key&&x.offer_tier===b.offer_tier);
      if(!offer)return json(res,400,{error:"A priced proposal must be linked to a fixed-price catalogue tier. Select the offer from Pricing catalogue first."});
      if(offer.list_price==null)return json(res,400,{error:"Custom-quote offers require separate founder review and cannot be priced through the standard proposal form."});
      const rules=await rest(s,"pricing_rules?item_kind=eq."+encodeURIComponent(offer.kind)+"&item_key=eq."+encodeURIComponent(offer.item_key)+"&offer_tier=eq."+encodeURIComponent(offer.offer_tier)+"&select=list_price,minimum_sell_price,max_discount_percent");
