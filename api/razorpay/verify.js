@@ -18,10 +18,10 @@ module.exports=async function(req,res){
   const orders=await db("sales_bookings?razorpay_order_id=eq."+encodeURIComponent(orderId)+"&select=id,booking_code,total_amount,amount_paid,status&limit=1");
   const booking=Array.isArray(orders)?orders[0]:null;if(!booking)return send(res,404,{error:"Booking not found for this payment."});
   const auth="Basic "+Buffer.from(keyId+":"+secret).toString("base64");
-  const paymentResponse=await fetch("https://api.razorpay.com/v1/payments/"+encodeURIComponent(paymentId),{headers:{Authorization:auth},signal:AbortSignal.timeout(12000)});
-  const payment=await paymentResponse.json().catch(()=>({}));
-  if(!paymentResponse.ok||payment.order_id!==orderId||payment.currency!=="INR")return send(res,400,{error:"Payment details do not match this booking."});
-  if(payment.status!=="captured")return send(res,202,{ok:false,status:payment.status||"processing",message:"Payment is not yet captured. We will update the booking after confirmation."});
+  const [paymentResponse,orderResponse]=await Promise.all([fetch("https://api.razorpay.com/v1/payments/"+encodeURIComponent(paymentId),{headers:{Authorization:auth},signal:AbortSignal.timeout(12000)}),fetch("https://api.razorpay.com/v1/orders/"+encodeURIComponent(orderId),{headers:{Authorization:auth},signal:AbortSignal.timeout(12000)})]);
+  const [payment,order]=await Promise.all([paymentResponse.json().catch(()=>({})),orderResponse.json().catch(()=>({}))]);
+  if(!paymentResponse.ok||!orderResponse.ok||payment.order_id!==orderId||payment.currency!=="INR"||order.currency!=="INR"||Number(payment.amount)!==Number(order.amount))return send(res,400,{error:"Payment details do not match this booking."});
+  if(payment.status!=="captured"||order.status!=="paid")return send(res,202,{ok:false,status:payment.status||order.status||"processing",message:"Payment is not yet captured. We will update the booking after confirmation."});
   const rpc=await db("rpc/record_sales_payment",{method:"POST",body:JSON.stringify({p_booking_id:booking.id,p_provider_order_id:orderId,p_provider_payment_id:paymentId,p_amount:Number(payment.amount)/100,p_payment_method:payment.method||null,p_event_id:null,p_event_type:"checkout.verified"})});
   const refreshed=await db("sales_bookings?id=eq."+encodeURIComponent(booking.id)+"&select=booking_code,total_amount,amount_paid,status&limit=1");
   return send(res,200,{ok:true,booking:Array.isArray(refreshed)?refreshed[0]:null,duplicate:rpc?.duplicate===true});
