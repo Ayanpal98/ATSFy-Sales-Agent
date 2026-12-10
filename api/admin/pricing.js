@@ -32,7 +32,8 @@ module.exports = async function handler(req, res) {
   try {
     const session = await auth(req);
     if (!session) return json(res, 401, { error: "Administrator authentication required." });
-    const offers = catalogueOffers(catalogue);
+    const catalogueRows = await rest(session, "sales_catalogue?select=item_kind,item_key,offer_tier,name,list_price&active=eq.true");
+    const offers = (catalogueRows || []).map(x => ({ kind: x.item_kind, item_key: x.item_key, item_name: x.name, offer_tier: x.offer_tier, list_price: x.list_price == null ? null : Number(x.list_price) }));
     const rows = await rest(session, "pricing_rules?select=*&order=item_kind,item_key,offer_tier");
     if (req.method === "GET") {
       const byKey = new Map((rows || []).map(row => [row.item_kind + ":" + row.item_key + ":" + row.offer_tier, row]));
@@ -40,7 +41,7 @@ module.exports = async function handler(req, res) {
         founder: session.role === "founder" || (session.user.app_metadata?.permissions || []).includes("pricing_override"),
         rules: offers.map(offer => ({
           ...offer,
-          rule: offer.list_price == null ? null : (byKey.get(offer.kind + ":" + offer.item_key + ":" + offer.offer_tier) || {
+          rule: offer.list_price == null ? null : ((byKey.get(offer.kind + ":" + offer.item_key + ":" + offer.offer_tier)?.list_price === offer.list_price ? byKey.get(offer.kind + ":" + offer.item_key + ":" + offer.offer_tier) : null) || {
             list_price: offer.list_price, minimum_sell_price: offer.list_price, delivery_cost: null,
             market_floor_price: null, market_evidence_url: null, minimum_margin_percent: null, max_discount_percent: 0,
             default_rule: true

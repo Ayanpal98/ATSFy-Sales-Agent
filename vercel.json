@@ -8,6 +8,9 @@
     },
     "api/cron/sales-ops.js": {
       "maxDuration": 30
+    },
+    "api/commerce.js": {
+      "maxDuration": 30
     }
   },
   "crons": [
@@ -62,6 +65,36 @@
           "value": "camera=(), microphone=(), geolocation=()"
         }
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/catalogue",
+      "destination": "/api/commerce?route=catalogue"
+    },
+    {
+      "source": "/api/admin/catalogue",
+      "destination": "/api/commerce?route=admin-catalogue"
+    },
+    {
+      "source": "/api/admin/bookings",
+      "destination": "/api/commerce?route=admin-bookings"
+    },
+    {
+      "source": "/api/bookings/link",
+      "destination": "/api/commerce?route=booking-link"
+    },
+    {
+      "source": "/api/bookings",
+      "destination": "/api/commerce?route=bookings"
+    },
+    {
+      "source": "/api/razorpay/verify",
+      "destination": "/api/commerce?route=razorpay-verify"
+    },
+    {
+      "source": "/api/razorpay/webhook",
+      "destination": "/api/commerce?route=razorpay-webhook"
     }
   ]
 }

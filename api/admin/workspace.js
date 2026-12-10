@@ -13,6 +13,10 @@ async function auth(req){
  if(!r.ok)return null;const user=await r.json().catch(()=>null);
  return ["admin","founder"].includes(user?.app_metadata?.role)?{url:url.replace(/\/$/,""),key,token,user}:null;
 }
+async function liveCatalogueOffers(s){
+ const rows=await rest(s,"sales_catalogue?select=item_kind,item_key,offer_tier,name,list_price&active=eq.true");
+ return (Array.isArray(rows)?rows:[]).map(x=>({kind:x.item_kind,item_key:x.item_key,item_name:x.name,offer_tier:x.offer_tier,list_price:x.list_price==null?null:Number(x.list_price)}));
+}
 async function rest(s,path,options={}){
  const r=await fetch(s.url+"/rest/v1/"+path,{...options,headers:{apikey:s.key,Authorization:"Bearer "+s.token,"Content-Type":"application/json",...(options.headers||{})},signal:AbortSignal.timeout(12000)});
  const raw=await r.text();let data=null;try{data=raw?JSON.parse(raw):null}catch{}
@@ -95,11 +99,12 @@ module.exports=async function handler(req,res){
     if(!title||((min!==null&&(!Number.isFinite(min)||min<=0))||(max!==null&&(!Number.isFinite(max)||max<=0)))||(min!==null&&max!==null&&max<min)||(min===null)!==(max===null))return json(res,400,{error:"Enter a title and a complete positive INR price range, or leave both prices blank."});
     let pricing=null;
     if(min!==null){
-     const offer=catalogueOffers(catalogue).find(x=>x.kind===b.catalogue_kind&&x.item_key===b.catalogue_key&&x.offer_tier===b.offer_tier);
+     const currentOffers=await liveCatalogueOffers(s);
+     const offer=currentOffers.find(x=>x.kind===b.catalogue_kind&&x.item_key===b.catalogue_key&&x.offer_tier===b.offer_tier);
      if(!offer)return json(res,400,{error:"A priced proposal must be linked to a fixed-price catalogue tier. Select the offer from Pricing catalogue first."});
      if(offer.list_price==null)return json(res,400,{error:"Custom-quote offers require separate founder review and cannot be priced through the standard proposal form."});
-     const rules=await rest(s,"pricing_rules?item_kind=eq."+encodeURIComponent(offer.kind)+"&item_key=eq."+encodeURIComponent(offer.item_key)+"&offer_tier=eq."+encodeURIComponent(offer.offer_tier)+"&select=minimum_sell_price,max_discount_percent");
-     const rule=Array.isArray(rules)&&rules[0]?rules[0]:null;
+     const rules=await rest(s,"pricing_rules?item_kind=eq."+encodeURIComponent(offer.kind)+"&item_key=eq."+encodeURIComponent(offer.item_key)+"&offer_tier=eq."+encodeURIComponent(offer.offer_tier)+"&select=list_price,minimum_sell_price,max_discount_percent");
+     const rule=Array.isArray(rules)&&rules[0]&&Number(rules[0].list_price)===Number(offer.list_price)?rules[0]:null;
      const permissions=s.user.app_metadata?.permissions||[];
      const isFounder=s.user.app_metadata?.role==="founder"||permissions.includes("pricing_override");
      const overrideReason=clean(b.founder_override_reason,500);
