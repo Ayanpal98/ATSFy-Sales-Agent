@@ -32,7 +32,8 @@ module.exports = async function handler(req, res) {
   try {
     const session = await auth(req);
     if (!session) return json(res, 401, { error: "Administrator authentication required." });
-    const catalogueRows = await rest(session, "sales_catalogue?select=item_kind,item_key,offer_tier,name,list_price&active=eq.true");\n    const offers = (catalogueRows || []).map(x => ({ kind: x.item_kind, item_key: x.item_key, item_name: x.name, offer_tier: x.offer_tier, list_price: x.list_price == null ? null : Number(x.list_price) }));
+    const catalogueRows = await rest(session, "sales_catalogue?select=item_kind,item_key,offer_tier,name,list_price&active=eq.true");
+    const offers = (catalogueRows || []).map(x => ({ kind: x.item_kind, item_key: x.item_key, item_name: x.name, offer_tier: x.offer_tier, list_price: x.list_price == null ? null : Number(x.list_price) }));
     const rows = await rest(session, "pricing_rules?select=*&order=item_kind,item_key,offer_tier");
     if (req.method === "GET") {
       const byKey = new Map((rows || []).map(row => [row.item_kind + ":" + row.item_key + ":" + row.offer_tier, row]));
