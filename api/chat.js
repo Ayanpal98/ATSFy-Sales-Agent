@@ -4,13 +4,13 @@ const MAX_HISTORY = 12;
 const MAX_MESSAGE_CHARS = 2000;
 const MAX_TOTAL_CHARS = 12000;
 const PRICING_CATALOGUE = require("../catalogue.json");
-function buildPriceGuidance(history) {
+function buildPriceGuidance(history, catalogue = PRICING_CATALOGUE) {
   const query = history.filter(item => item.role === "user").slice(-4).map(item => item.content).join(" ").toLowerCase();
   const pricingIntent = /\b(price|pricing|cost|budget|quote|estimate|package|plan|rupee|how much|charge|fee)\b|₹|कीमत|मूल्य|दाम|खर्च|बजट|कोटेशन|कितना|দাম|খরচ|মূল্য|বাজেট|কত|দর/i.test(query);
   if (!pricingIntent) return "Use the current ATSFY catalogue only when discussing prices. If the visitor asks for pricing without specifying a solution, ask one concise clarifying question before quoting.";
   const entries = [
-    ...Object.entries(PRICING_CATALOGUE.services).map(([id,item]) => ({id,item,kind:"service",plans:item.packages||[]})),
-    ...Object.entries(PRICING_CATALOGUE.products).map(([id,item]) => ({id,item,kind:"product",plans:item.offers||[]}))
+    ...Object.entries(catalogue.services || {}).map(([id,item]) => ({id,item,kind:"service",plans:item.packages||[]})),
+    ...Object.entries(catalogue.products || {}).map(([id,item]) => ({id,item,kind:"product",plans:item.offers||[]}))
   ];
   const searchableQuery = query
     .replace(/वेबसाइट|ওয়েবসাইট|ওয়েবসাইট/gu, " website ")
@@ -33,9 +33,32 @@ function buildPriceGuidance(history) {
       lines.push("- "+p.tier+": "+price+". "+(p.includes||[p.description||"Confirm scope"]).join("; ")+". "+(p.note||""));
     }
   }
-  lines.push(PRICING_CATALOGUE.taxNote,PRICING_CATALOGUE.negotiationNote,PRICING_CATALOGUE.disclaimer,
+  lines.push(catalogue.taxNote||PRICING_CATALOGUE.taxNote,catalogue.negotiationNote||PRICING_CATALOGUE.negotiationNote,catalogue.disclaimer||PRICING_CATALOGUE.disclaimer,
     "Never invent a price, discount, feature, availability, ranking guarantee or delivery timeline. Unlisted or expanded work is custom quote after discovery. For budget constraints, offer a smaller tier, phased scope or paid discovery; do not promise below-catalogue discounts.");
   return lines.join("\n");
+}
+
+async function getLivePricingCatalogue() {
+  const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return PRICING_CATALOGUE;
+  try {
+    const response = await fetch(url.replace(/\/$/, "") + "/rest/v1/sales_catalogue?select=item_kind,item_key,offer_tier,name,description,includes,note,billing,list_price&active=eq.true&order=sort_order.asc", {
+      headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(1800)
+    });
+    if (!response.ok) return PRICING_CATALOGUE;
+    const rows = await response.json();
+    const live = { services: {}, products: {}, taxNote: PRICING_CATALOGUE.taxNote, negotiationNote: PRICING_CATALOGUE.negotiationNote, disclaimer: PRICING_CATALOGUE.disclaimer };
+    for (const row of rows) {
+      const group = row.item_kind === "service" ? live.services : live.products;
+      if (!group[row.item_key]) group[row.item_key] = { name: row.name, packages: [], offers: [] };
+      const plan = { tier: row.offer_tier, price: row.list_price == null ? null : Number(row.list_price), billing: row.billing, includes: Array.isArray(row.includes) ? row.includes : [], description: row.description || "", note: row.note || "" };
+      (row.item_kind === "service" ? group[row.item_key].packages : group[row.item_key].offers).push(plan);
+    }
+    return rows.length ? live : PRICING_CATALOGUE;
+  } catch (error) {
+    console.warn("Live pricing catalogue unavailable; using committed catalogue:", error?.name || "Error");
+    return PRICING_CATALOGUE;
+  }
 }
 
 let approvedGuidanceCache = { value: "", expiresAt: 0 };
