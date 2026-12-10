@@ -10,7 +10,7 @@ async function db(path,options={}){
 }
 async function getBooking(token){
  if(!/^[a-f0-9]{48}$/i.test(token))return null;
- const rows=await db("sales_bookings?share_token=eq."+encodeURIComponent(token)+"&select=id,booking_code,offer_snapshot,customer_name,customer_email,customer_phone,total_amount,booking_amount,amount_paid,currency,gst_rate,status,expires_at&limit=1");
+ const rows=await db("sales_bookings?share_token=eq."+encodeURIComponent(token)+"&select=id,booking_code,offer_snapshot,customer_name,customer_email,customer_phone,total_amount,booking_amount,amount_paid,currency,gst_rate,status,payment_mode,razorpay_order_id,expires_at&limit=1");
  return Array.isArray(rows)?rows[0]||null:null;
 }
 module.exports=async function(req,res){
