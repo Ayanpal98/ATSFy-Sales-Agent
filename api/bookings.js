@@ -36,6 +36,17 @@ module.exports=async function(req,res){
   if(!(amount>0)||amount>due)return send(res,409,{error:"No amount is currently due for this payment option."});
   const keyId=process.env.RAZORPAY_KEY_ID,secret=process.env.RAZORPAY_KEY_SECRET;
   if(!keyId||!secret)return send(res,503,{error:"Online payments are not configured yet. Please contact ATSFY."});
+  if(b.status==="pending"&&b.razorpay_order_id){
+   const existingResponse=await fetch("https://api.razorpay.com/v1/orders/"+encodeURIComponent(b.razorpay_order_id),{headers:{Authorization:"Basic "+Buffer.from(keyId+":"+secret).toString("base64")},signal:AbortSignal.timeout(12000)});
+   const existing=await existingResponse.json().catch(()=>({}));
+   if(existingResponse.ok&&existing.status==="created"){
+    const bookingRows=await db("sales_bookings?id=eq."+encodeURIComponent(b.id)+"&select=payment_mode&limit=1");
+    const currentMode=Array.isArray(bookingRows)?bookingRows[0]?.payment_mode:null;
+    if(currentMode&&currentMode!==mode)return send(res,409,{error:"A payment session is already open for the other payment option. Complete it or refresh after it expires."});
+    if(Number(existing.amount_due||0)>0)return send(res,200,{key_id:keyId,order_id:existing.id,amount:existing.amount,currency:existing.currency,booking_code:b.booking_code,customer_name:customerName,offer:b.offer_snapshot});
+   }
+   if(existingResponse.ok&&existing.status==="paid")return send(res,409,{error:"Your payment is being confirmed. Refresh this page in a moment."});
+  }
   const receipt=("atsfy"+b.booking_code.replace(/[^a-z0-9]/gi,"")).slice(0,40);
   const response=await fetch("https://api.razorpay.com/v1/orders",{method:"POST",headers:{Authorization:"Basic "+Buffer.from(keyId+":"+secret).toString("base64"),"Content-Type":"application/json"},body:JSON.stringify({amount:Math.round(amount*100),currency:"INR",receipt,notes:{booking_id:b.id,booking_code:b.booking_code,payment_type:mode}}),signal:AbortSignal.timeout(15000)});
   const order=await response.json().catch(()=>({}));
