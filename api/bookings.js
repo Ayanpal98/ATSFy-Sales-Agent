@@ -25,7 +25,12 @@ module.exports=async function(req,res){
   const body=typeof req.body==="string"?JSON.parse(req.body):req.body||{},token=String(body.token||""),mode=body.payment_type==="advance"?"advance":"full";
   const b=await getBooking(token);if(!b)return send(res,404,{error:"This booking link is invalid or no longer available."});
   if(["paid","cancelled","refunded","expired"].includes(b.status))return send(res,409,{error:"This booking is not accepting payments."});
-  const customerName=typeof body.customer_name==="string"?body.customer_name.trim().slice(0,160):b.customer_name;\n  const customerEmail=typeof body.customer_email==="string"?body.customer_email.trim().slice(0,254):b.customer_email;\n  const customerPhone=typeof body.customer_phone==="string"?body.customer_phone.trim().slice(0,30):b.customer_phone;\n  if(!customerName)return send(res,400,{error:"Please enter your name."});\n  await db("sales_bookings?id=eq."+encodeURIComponent(b.id),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({customer_name:customerName,customer_email:customerEmail,customer_phone:customerPhone})});\n  const due=Math.round((Number(b.total_amount)-Number(b.amount_paid))*100)/100;
+  const customerName=typeof body.customer_name==="string"?body.customer_name.trim().slice(0,160):b.customer_name;
+  const customerEmail=typeof body.customer_email==="string"?body.customer_email.trim().slice(0,254):b.customer_email;
+  const customerPhone=typeof body.customer_phone==="string"?body.customer_phone.trim().slice(0,30):b.customer_phone;
+  if(!customerName)return send(res,400,{error:"Please enter your name."});
+  await db("sales_bookings?id=eq."+encodeURIComponent(b.id),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({customer_name:customerName,customer_email:customerEmail,customer_phone:customerPhone})});
+  const due=Math.round((Number(b.total_amount)-Number(b.amount_paid))*100)/100;
   const advanceDue=Math.round((Number(b.booking_amount)-Number(b.amount_paid))*100)/100;
   const amount=mode==="advance"?advanceDue:due;
   if(!(amount>0)||amount>due)return send(res,409,{error:"No amount is currently due for this payment option."});
