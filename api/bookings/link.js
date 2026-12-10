@@ -1,4 +1,5 @@
 const crypto=require("crypto");
+const {allow}=require("../_rate-limit");
 function send(res,status,body){return res.status(status).setHeader("Cache-Control","no-store").json(body)}
 const base=()=>String(process.env.SUPABASE_URL||"").replace(/\/$/,"");
 async function db(path,options={}){
@@ -9,6 +10,7 @@ async function db(path,options={}){
 module.exports=async function(req,res){
  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."})}
  try{
+  const rate=await allow(req,"booking_link",8,3600);if(!rate?.allowed)return send(res,429,{error:"Please wait before creating another booking link."});
   const body=typeof req.body==="string"?JSON.parse(req.body):req.body||{},token=String(body.lead_token||""),catalogueId=String(body.catalogue_id||"");
   const parts=token.split(".");if(parts.length!==2||!/^[A-Za-z0-9_-]+$/.test(parts[0])||!/^[A-Za-z0-9_-]+$/.test(parts[1]))return send(res,401,{error:"Submit the enquiry form before booking."});
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!key)return send(res,503,{error:"Booking service is unavailable."});
