@@ -18,7 +18,7 @@ function validate(b){
  const key=clean(b.item_key,100).toLowerCase().replace(/[^a-z0-9-]/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"");
  const tier=clean(b.offer_tier,100),name=clean(b.name,160),billing=clean(b.billing,40)||"One-time";
  const price=b.list_price===""||b.list_price==null?null:Number(b.list_price),gst=Number(b.gst_rate??18);
- const mode=["full","fixed","percentage"].includes(b.booking_mode)?b.booking_mode:"full";
+ const requestedMode=["full","fixed","percentage"].includes(b.booking_mode)?b.booking_mode:"full";\n const enabled=b.booking_enabled===true;\n const mode=enabled?requestedMode:"full";
  const amount=b.booking_amount===""||b.booking_amount==null?null:Number(b.booking_amount);
  if(!kind||!key||!tier||!name)return {error:"Choose a category and enter a product key, tier and name."};
  if(price!==null&&(!Number.isFinite(price)||price<=0))return {error:"Enter a positive price or leave it blank for a custom quote."};
