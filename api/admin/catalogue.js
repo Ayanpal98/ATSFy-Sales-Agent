@@ -18,12 +18,13 @@ function validate(b){
  const key=clean(b.item_key,100).toLowerCase().replace(/[^a-z0-9-]/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"");
  const tier=clean(b.offer_tier,100),name=clean(b.name,160),billing=clean(b.billing,40)||"One-time";
  const price=b.list_price===""||b.list_price==null?null:Number(b.list_price),gst=Number(b.gst_rate??18);
- const requestedMode=["full","fixed","percentage"].includes(b.booking_mode)?b.booking_mode:"full";\n const enabled=b.booking_enabled===true;\n const mode=enabled?requestedMode:"full";
+ const requestedMode=["full","fixed","percentage"].includes(b.booking_mode)?b.booking_mode:"full";
+ const enabled=b.booking_enabled===true;
+ const mode=enabled?requestedMode:"full";
  const amount=b.booking_amount===""||b.booking_amount==null?null:Number(b.booking_amount);
  if(!kind||!key||!tier||!name)return {error:"Choose a category and enter a product key, tier and name."};
  if(price!==null&&(!Number.isFinite(price)||price<=0))return {error:"Enter a positive price or leave it blank for a custom quote."};
  if(!Number.isFinite(gst)||gst<0||gst>100)return {error:"GST rate must be between 0 and 100."};
- const enabled=b.booking_enabled===true;
  if(enabled&&price===null)return {error:"Custom-quote offers cannot accept direct payment. Add a fixed price first."};
  if(enabled&&mode==="fixed"&&(!Number.isFinite(amount)||amount<=0||amount>price*(1+gst/100)))return {error:"Fixed booking amount must be positive and no greater than the tax-inclusive total."};
  if(enabled&&mode==="percentage"&&(!Number.isFinite(amount)||amount<=0||amount>100))return {error:"Advance percentage must be between 0 and 100."};
