@@ -10,7 +10,7 @@ async function db(path,options={}){
 module.exports=async function(req,res){
  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Method not allowed."})}
  try{
-  const origin=req.headers.origin;let allowedOrigin=false;try{const host=new URL(origin).hostname;allowedOrigin=new URL(origin).protocol==="https:"&&(host==="atsfysalesagent.vercel.app"||/^atsfysalesagent-[a-z0-9-]+-ayanpal98s-projects\\.vercel\\.app$/.test(host))}catch{}
+  const origin=req.headers.origin;let allowedOrigin=false;try{const host=new URL(origin).hostname;allowedOrigin=new URL(origin).protocol==="https:"&&(host==="atsfysalesagent.vercel.app"||/^atsfysalesagent-[a-z0-9-]+-ayanpal98s-projects\.vercel\.app$/.test(host))}catch{}
   if(!allowedOrigin)return send(res,403,{error:"Request origin not allowed."});
   if(!(await allow(req,"booking_link",8,3600)))return send(res,429,{error:"Please wait before creating another booking link."});
   const body=typeof req.body==="string"?JSON.parse(req.body):req.body||{},token=String(body.lead_token||""),catalogueId=String(body.catalogue_id||"");
