@@ -8,8 +8,6 @@ const handlers = {
   "razorpay-webhook": require("../lib/commerce/razorpay-webhook")
 };
 
-module.exports.config = { api: { bodyParser: false } };
-
 function reply(res, status, body) {
   return res.status(status).setHeader("Cache-Control", "no-store").json(body);
 }
@@ -53,3 +51,4 @@ module.exports = async function commerceRouter(req, res) {
     return reply(res, 500, { error: "Commerce service is temporarily unavailable." });
   }
 };
+module.exports.config = { api: { bodyParser: false } };
