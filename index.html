@@ -322,7 +322,7 @@ async function getSalesCatalogue() {
     const catalogue = { version: "live", currency: "INR", taxNote: "Prices are exclusive of the configured GST rate. Final scope and availability are confirmed by ATSFY.", negotiationNote: "Ask ATSFY about phased scope or a suitable package.", disclaimer: "Indicative catalogue pricing. Payment is enabled only for offers explicitly marked bookable by ATSFY.", services: {}, products: {} };
     for (const row of (data.offers || [])) {
       const group = row.item_kind === "service" ? catalogue.services : catalogue.products;
-      if (!group[row.item_key]) group[row.item_key] = { name: row.name, packages: [], offers: [] };
+      if (!group[row.item_key]) group[row.item_key] = row.item_kind === "service" ? { name: row.name, packages: [] } : { name: row.name, offers: [] };
       const offer = { id: row.id, tier: row.offer_tier, price: row.list_price == null ? null : Number(row.list_price), billing: row.billing, includes: Array.isArray(row.includes) ? row.includes : [], description: row.description || "", note: row.note || "", booking_enabled: row.booking_enabled === true, booking_mode: row.booking_mode, booking_amount: row.booking_amount, gst_rate: row.gst_rate };
       (row.item_kind === "service" ? group[row.item_key].packages : group[row.item_key].offers).push(offer);
     }
