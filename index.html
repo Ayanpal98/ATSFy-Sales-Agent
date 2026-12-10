@@ -315,10 +315,52 @@ tools.prepend(catalogueButton);
 let salesCatalogueCache = null;
 async function getSalesCatalogue() {
   if (salesCatalogueCache) return salesCatalogueCache;
-  const response = await fetch("/catalogue.json", { cache: "no-cache" });
-  if (!response.ok) throw new Error("The pricing catalogue is temporarily unavailable.");
-  salesCatalogueCache = await response.json();
-  return salesCatalogueCache;
+  try {
+    const response = await fetch("/api/catalogue", { cache: "no-store" });
+    if (!response.ok) throw new Error("Live catalogue unavailable.");
+    const data = await response.json();
+    const catalogue = { version: "live", currency: "INR", taxNote: "Prices are exclusive of the configured GST rate. Final scope and availability are confirmed by ATSFY.", negotiationNote: "Ask ATSFY about phased scope or a suitable package.", disclaimer: "Indicative catalogue pricing. Payment is enabled only for offers explicitly marked bookable by ATSFY.", services: {}, products: {} };
+    for (const row of (data.offers || [])) {
+      const group = row.item_kind === "service" ? catalogue.services : catalogue.products;
+      if (!group[row.item_key]) group[row.item_key] = { name: row.name, packages: [], offers: [] };
+      const offer = { id: row.id, tier: row.offer_tier, price: row.list_price == null ? null : Number(row.list_price), billing: row.billing, includes: Array.isArray(row.includes) ? row.includes : [], description: row.description || "", note: row.note || "", booking_enabled: row.booking_enabled === true, booking_mode: row.booking_mode, booking_amount: row.booking_amount, gst_rate: row.gst_rate };
+      (row.item_kind === "service" ? group[row.item_key].packages : group[row.item_key].offers).push(offer);
+    }
+    salesCatalogueCache = catalogue;
+    return catalogue;
+  } catch (error) {
+    const fallback = await fetch("/catalogue.json", { cache: "no-cache" });
+    if (!fallback.ok) throw new Error("The pricing catalogue is temporarily unavailable.");
+    salesCatalogueCache = await fallback.json();
+    return salesCatalogueCache;
+  }
+}
+async function createCustomerBookingLink(plan, item) {
+  if (!leadToken) {
+    const details = document.querySelector(".leadbox");
+    details.open = true;
+    details.scrollIntoView({ behavior: "smooth", block: "center" });
+    document.getElementById("leadMessage").textContent = "Submit the enquiry form with your contact details and consent first. You can then create a secure booking link directly from this catalogue.";
+    return;
+  }
+  const button = document.activeElement;
+  if (button) { button.disabled = true; button.textContent = "Creating secure link…"; }
+  try {
+    const response = await fetch("/api/bookings/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead_token: leadToken, catalogue_id: plan.id }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.link) throw new Error(result.error || "Unable to create a booking link.");
+    const card = document.createElement("div");
+    card.className = "notice";
+    const label = document.createElement("p"); label.textContent = "Your secure booking link for " + item.name + " — " + plan.tier + " is ready."; card.appendChild(label);
+    const link = document.createElement("a"); link.href = result.link; link.target = "_blank"; link.rel = "noopener"; link.textContent = "Open booking & payment page →"; card.appendChild(link);
+    const copy = document.createElement("button"); copy.type = "button"; copy.className = "chip"; copy.textContent = "Copy booking link"; copy.onclick = async () => { await navigator.clipboard.writeText(result.link); copy.textContent = "Copied ✓"; }; card.appendChild(copy);
+    const wa = document.createElement("a"); wa.href = "https://wa.me/?text=" + encodeURIComponent("Complete your ATSFY booking: " + result.link); wa.target = "_blank"; wa.rel = "noopener"; wa.textContent = "Share on WhatsApp"; card.appendChild(wa);
+    log.appendChild(card); log.scrollTop = log.scrollHeight;
+  } catch (error) {
+    add("assistant", error.message || "The booking link could not be created. Please contact ATSFY.");
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "Book this offer"; }
+  }
 }
 function priceLabel(item) {
   if (item.price == null) return "Custom quote";
@@ -382,8 +424,11 @@ async function showCatalogue() {
           const desc = document.createElement("p"); desc.textContent = plan.description; block.appendChild(desc);
         }
         if (plan.note) { const note = document.createElement("small"); note.className = "catalogue-note"; note.textContent = plan.note; block.appendChild(note); }
-        const choose = document.createElement("button"); choose.type = "button"; choose.className = "chip"; choose.textContent = "Discuss this package";
-        choose.onclick = () => send("I’m interested in " + item.name + " — " + plan.tier + " (" + priceLabel(plan) + "). Please explain the scope, any exclusions and the next step. I understand this is indicative pricing pending ATSFY confirmation.");
+        const choose = document.createElement("button"); choose.type = "button"; choose.className = "chip";
+        choose.textContent = plan.booking_enabled && plan.id ? "Book this offer" : "Discuss this package";
+        choose.onclick = () => plan.booking_enabled && plan.id
+          ? createCustomerBookingLink(plan, item)
+          : send("I’m interested in " + item.name + " — " + plan.tier + " (" + priceLabel(plan) + "). Please explain the scope, any exclusions and the next step. I understand this is indicative pricing pending ATSFY confirmation.");
         block.appendChild(choose); plans.appendChild(block);
       });
       card.appendChild(plans); results.appendChild(card);
