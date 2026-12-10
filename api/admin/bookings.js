@@ -45,7 +45,7 @@ module.exports=async function(req,res){
   const payload={booking_code:code,share_token:token,lead_id:lead.id,catalogue_id:offer.id,salesperson_id:s.user.id,offer_snapshot:snapshot,customer_name:lead.name,customer_email:lead.email,customer_phone:lead.phone,total_amount:gross,booking_amount:advance,gst_rate:gstRate,currency:"INR",status:"link_created"};
   const created=await rest(s.url,service,"sales_bookings",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(payload)});
   const booking=Array.isArray(created)?created[0]:created;if(!booking?.id)return send(res,502,{error:"Booking link could not be saved."});
-  await rest(s.url,s.key,"lead_activities",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({lead_id:lead.id,activity_type:"system",content:"A booking link was generated for "+offer.name+" — "+offer.offer_tier+". Booking reference "+code+". No payment has been received yet.",actor_id:s.user.id})});
+  await rest(s.url,service,"lead_activities",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({lead_id:lead.id,activity_type:"system",content:"A booking link was generated for "+offer.name+" — "+offer.offer_tier+". Booking reference "+code+". No payment has been received yet.",actor_id:s.user.id})});
   const origin=String(req.headers.origin||"https://atsfysalesagent.vercel.app");
   const safeOrigin=/^https:\/\/(atsfysalesagent\.vercel\.app|atsfysalesagent-[a-z0-9-]+-ayanpal98s-projects\.vercel\.app)$/.test(origin)?origin:"https://atsfysalesagent.vercel.app";
   const link=safeOrigin+"/book.html?token="+token;
