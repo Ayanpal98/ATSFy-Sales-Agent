@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1c301f"><title>ATSFY Secure Booking</title><meta name="description" content="Review your ATSFY booking and complete a secure payment.">
+<style>
+:root{color-scheme:light;--green:#1c301f;--green2:#285040;--gold:#d9a43b;--bg:#f5f6f2;--line:#e2e7df;--muted:#6b786d;--ink:#1a261d}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,sans-serif}.wrap{max-width:760px;margin:0 auto;padding:34px 18px 60px}.brand{display:flex;align-items:center;gap:10px;margin-bottom:28px}.mark{width:40px;height:40px;background:var(--gold);color:var(--green);border-radius:12px;display:grid;place-items:center;font-weight:900}.brand strong{display:block;letter-spacing:.08em}.brand small{color:var(--muted)}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 12px 38px #17251b0b}.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--green2);font-weight:800}.title{font-size:clamp(25px,5vw,36px);line-height:1.15;margin:8px 0}.muted{color:var(--muted);font-size:13px}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #edf0eb}.row:last-child{border:0}.amount{font-size:30px;font-weight:850;color:var(--green);letter-spacing:-.04em}.pill{display:inline-block;background:#edf4ed;color:#285040;padding:5px 9px;border-radius:999px;font-size:11px;font-weight:750}.field{display:grid;gap:5px;margin:12px 0}.field label{font-size:12px;color:var(--muted)}input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.btn{border:0;border-radius:11px;padding:14px;background:var(--green);color:#fff;font:inherit;font-weight:750;cursor:pointer}.btn.secondary{background:#eef2ec;color:var(--green);border:1px solid var(--line)}.btn:disabled{opacity:.5;cursor:wait}.notice{padding:13px;border-radius:10px;background:#f7f3e8;color:#72561c;font-size:13px;margin:14px 0}.error{background:#fff0ee;color:#963d31}.success{background:#eaf4ea;color:#285040}.features{padding-left:19px;color:#536255;font-size:13px}.footer{text-align:center;color:var(--muted);font-size:12px;margin:18px}.hidden{display:none!important}@media(max-width:520px){.card{padding:18px}.actions{grid-template-columns:1fr}.wrap{padding-top:22px}}
+</style></head><body><main class="wrap">
+<div class="brand"><div class="mark">A</div><div><strong>ATSFY TECHNOLOGIES</strong><small>Secure booking & payment</small></div></div>
+<div id="loading" class="card"><div class="eyebrow">Secure checkout</div><h1 class="title">Loading your booking…</h1><p class="muted">Please wait while we retrieve the booking details.</p></div>
+<div id="content" class="card hidden">
+<div class="eyebrow">Booking summary</div><h1 id="offerName" class="title">Your selected offer</h1><div class="muted" id="offerMeta"></div>
+<p id="offerDescription" class="muted"></p><ul id="includes" class="features"></ul>
+<div style="margin:18px 0;padding:16px;background:#f7f8f5;border-radius:13px">
+<div class="row"><span class="muted">Booking reference</span><strong id="bookingCode"></strong></div>
+<div class="row"><span class="muted">Offer price</span><strong id="basePrice"></strong></div>
+<div class="row"><span class="muted">GST</span><strong id="taxPrice"></strong></div>
+<div class="row"><span class="muted">Total payable</span><strong class="amount" id="totalPrice"></strong></div>
+<div class="row"><span class="muted">Already paid</span><strong id="paidPrice"></strong></div>
+<div class="row"><span class="muted">Balance after payment</span><strong id="balancePrice"></strong></div>
+</div>
+<div class="field"><label for="customerName">Name</label><input id="customerName" autocomplete="name" required></div>
+<div class="field"><label for="customerEmail">Email</label><input id="customerEmail" type="email" autocomplete="email"></div>
+<div class="field"><label for="customerPhone">Phone</label><input id="customerPhone" type="tel" autocomplete="tel"></div>
+<div id="message" class="notice hidden" role="status"></div>
+<div class="actions"><button id="advanceButton" class="btn secondary" type="button">Pay booking advance</button><button id="fullButton" class="btn" type="button">Pay full amount</button></div>
+<p class="muted" style="margin-top:14px">Payments are processed securely by Razorpay. ATSFY confirms a booking only after the payment is verified and captured. GST is calculated using the rate shown above.</p>
+</div>
+<div id="footer" class="footer">Need help? Contact <a href="mailto:atsfy@atsfy.tech">atsfy@atsfy.tech</a> · ATSFY Technologies</div>
+</main>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+const $=id=>document.getElementById(id),token=new URLSearchParams(location.search).get("token");
+let booking=null;
+const money=n=>"₹"+Number(n||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+function message(text,type=""){const el=$("message");el.textContent=text;el.className="notice "+type}
+function toggleBusy(busy){["advanceButton","fullButton"].forEach(id=>$(id).disabled=busy)}
+async function api(url,options={}){const r=await fetch(url,{...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed.");return d}
+function render(b){
+ booking=b;const o=b.offer_snapshot||{};const base=Number(o.list_price||0),tax=Number(b.total_amount)-base,paid=Number(b.amount_paid||0),due=Number(b.total_amount)-paid;
+ $("offerName").textContent=o.name||"ATSFY booking";$("offerMeta").textContent=(o.offer_tier||"")+(o.billing?" · "+o.billing:"");
+ $("offerDescription").textContent=o.description||o.note||"Review the offer details before payment.";
+ $("includes").innerHTML="";(o.includes||[]).forEach(x=>{const li=document.createElement("li");li.textContent=x;$("includes").appendChild(li)});
+ $("bookingCode").textContent=b.booking_code;$("basePrice").textContent=money(base);$("taxPrice").textContent=money(tax);$("totalPrice").textContent=money(b.total_amount);$("paidPrice").textContent=money(paid);$("balancePrice").textContent=money(due);
+ $("customerName").value=b.customer_name||"";$("customerEmail").value=b.customer_email||"";$("customerPhone").value=b.customer_phone||"";
+ const advance=Math.max(0,Number(b.booking_amount)-paid);
+ $("advanceButton").classList.toggle("hidden",advance<=0||advance>=due);$("advanceButton").textContent="Pay advance · "+money(advance);
+ $("fullButton").textContent=paid>0?"Pay remaining balance · "+money(due):"Pay full amount · "+money(due);
+ $("content").classList.remove("hidden");$("loading").classList.add("hidden");
+ if(b.status==="paid"){message("This booking is fully paid. Thank you!","success");$("advanceButton").classList.add("hidden");$("fullButton").classList.add("hidden")}
+ else if(["cancelled","expired","refunded"].includes(b.status)){message("This booking is not accepting payments. Please contact ATSFY.","error");$("advanceButton").classList.add("hidden");$("fullButton").classList.add("hidden")}
+}
+async function pay(type){
+ if(!$("customerName").value.trim()){message("Please enter your name.","error");return}
+ toggleBusy(true);message("Creating a secure payment order…");
+ try{
+  const order=await api("/api/bookings",{method:"POST",body:JSON.stringify({token,payment_type:type,customer_name:$("customerName").value.trim(),customer_email:$("customerEmail").value.trim(),customer_phone:$("customerPhone").value.trim()})});
+  if(!window.Razorpay)throw new Error("Secure checkout could not be loaded. Please refresh this page.");
+  const checkout=new Razorpay({key:order.key_id,order_id:order.order_id,amount:order.amount,currency:order.currency,name:"ATSFY Technologies",description:(order.offer?.name||"ATSFY service")+" · "+(order.offer?.offer_tier||""),prefill:{name:$("customerName").value.trim(),email:$("customerEmail").value.trim(),contact:$("customerPhone").value.trim()},notes:{booking_reference:order.booking_code},theme:{color:"#285040"},handler:async response=>{
+   message("Payment received by checkout. Verifying securely…");
+   try{const verified=await api("/api/razorpay/verify",{method:"POST",body:JSON.stringify(response)});if(verified.ok){render(verified.booking?{...booking,...verified.booking}:booking);message(verified.booking?.status==="paid"?"Payment verified. Your booking is fully paid.":"Payment verified and recorded. Your booking is confirmed for the amount received.","success")}else message(verified.message||"Payment is awaiting capture confirmation. Please refresh shortly.","")}
+   catch(e){message("Payment was submitted, but verification is still processing. Keep your booking reference "+order.booking_code+" and contact ATSFY if the status does not update.","error")}
+  }});
+  checkout.on("payment.failed",()=>message("Payment was not completed. You can try again or contact ATSFY.","error"));
+  checkout.open();message("Complete the payment in the secure Razorpay checkout.");
+ }catch(e){message(e.message,"error")}finally{toggleBusy(false)}
+}
+$("advanceButton").onclick=()=>pay("advance");$("fullButton").onclick=()=>pay("full");
+(async()=>{if(!token){message("This booking link is incomplete. Please request a new link from ATSFY.","error");$("loading").textContent="Invalid booking link.";return}try{const d=await api("/api/bookings?token="+encodeURIComponent(token));render(d.booking)}catch(e){$("loading").innerHTML="<div class='eyebrow'>Booking unavailable</div><h1 class='title'>We couldn't open this booking.</h1><p class='muted'></p>";$("loading").querySelector("p").textContent=e.message}})();
+</script></body></html>
